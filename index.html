@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <base target="_top">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#14233b">
@@ -127,7 +128,6 @@
     .login-card .primary-button { margin-top: 4px; }
     .login-error { display: none; color: var(--danger); font-size: 12px; margin: 10px 0 0; }
     .footer-note { margin: 19px 0 0; color: #8a95a4; text-align: center; font-size: 11px; }
-    .hidden-frame { display: none; width: 0; height: 0; border: 0; }
     @media (max-width: 800px) {
       .layout { grid-template-columns: 1fr; }
       .list-panel { min-height: 300px; }
@@ -237,110 +237,47 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
-    // Replace this with the deployed Google Apps Script Web App URL ending in /exec.
-    const API_URL = 'https://script.google.com/macros/s/AKfycbw8VK28u8_vW8QnY3ZKPKjb59TqWHfNFS7SsqRz_W9ZMwHKtestG8OxQ6KgbBL29OdZ/exec';
+    // This same file is the GitHub Pages entry and the Apps Script-served interface.
+    // On GitHub Pages, redirect to the Apps Script deployment; inside Apps Script, run the register.
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw8VK28u8_vW8QnY3ZKPKjb59TqWHfNFS7SsqRz_W9ZMwHKtestG8OxQ6KgbBL29OdZ/exec';
+    const runningInsideAppsScript = typeof google !== 'undefined' && google.script && google.script.run;
 
+    if (!runningInsideAppsScript) {
+      if (/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(APPS_SCRIPT_URL)) {
+        window.location.replace(APPS_SCRIPT_URL);
+      } else {
+        document.body.innerHTML = '<main style="max-width:620px;margin:12vh auto;padding:28px;font:16px system-ui;color:#172033"><h2>Company Rules Register</h2><p>Add your deployed Apps Script Web App URL to the APPS_SCRIPT_URL setting near the top of index.html, then commit the file to GitHub.</p></main>';
+      }
+    } else {
     const state = {
       pin: '',
       rules: [],
-      requestCounter: 0,
       searchTimer: null,
       toastTimer: null
     };
 
     const $ = (id) => document.getElementById(id);
 
-    function makeRequestId() {
-      if (window.crypto && typeof window.crypto.randomUUID === 'function') {
-        return window.crypto.randomUUID();
-      }
-      state.requestCounter += 1;
-      return Date.now().toString(36) + '-' + state.requestCounter.toString(36) + '-' +
-        Math.random().toString(36).slice(2) + '-' + Math.random().toString(36).slice(2);
-    }
-
-    function validateApiUrl() {
-      if (!API_URL || API_URL.indexOf('PASTE_YOUR_') === 0) {
-        throw new Error('The Apps Script URL has not been added to index.html. Add your deployed URL ending in /exec, then update GitHub.');
-      }
-      let parsed;
-      try { parsed = new URL(API_URL); } catch (_) {
-        throw new Error('The Apps Script URL is invalid. Paste the full web app URL ending in /exec.');
-      }
-      if (parsed.protocol !== 'https:' || !/script\.google\.com$/.test(parsed.hostname) || !/\/exec$/.test(parsed.pathname)) {
-        throw new Error('Use the complete HTTPS Google Apps Script Web App URL ending in /exec, not a /dev test URL.');
-      }
-    }
-
-    // Send a normal HTML form POST to a hidden iframe. Apps Script returns an
-    // HTML page that posts the result directly to this page via postMessage.
-    // This avoids fetch/CORS opacity, JSONP polling, and ContentService polling.
+    // Native Apps Script communication: no cross-origin fetch, iframe, or JSONP.
     function apiRequest(action, values = {}) {
-      validateApiUrl();
-      const requestId = makeRequestId();
-      const fields = Object.assign({}, values, {
-        action,
-        pin: state.pin,
-        requestId
-      });
-
       return new Promise((resolve, reject) => {
-        const safeFrameId = 'companyRulesFrame_' + requestId.replace(/[^a-zA-Z0-9_]/g, '_');
-        const frame = document.createElement('iframe');
-        frame.name = safeFrameId;
-        frame.title = 'Company Rules connection';
-        frame.setAttribute('aria-hidden', 'true');
-        frame.style.cssText = 'display:none;width:0;height:0;border:0';
-
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = API_URL;
-        form.target = safeFrameId;
-        form.acceptCharset = 'UTF-8';
-        form.style.display = 'none';
-
-        Object.entries(fields).forEach(([name, value]) => {
-          const input = document.createElement('input');
-          input.type = 'hidden';
-          input.name = name;
-          input.value = value == null ? '' : String(value);
-          form.appendChild(input);
-        });
-
-        let settled = false;
-        const timeout = window.setTimeout(() => {
-          finishError('Apps Script did not send a confirmation. Check the Rules tab in Google Sheets before retrying a save, because the request may already have been processed. If no row was added, check that the Web App allows the intended users and that its latest code was deployed.');
-        }, 25000);
-
-        function cleanup() {
-          window.clearTimeout(timeout);
-          window.removeEventListener('message', onMessage);
-          form.remove();
-          frame.remove();
+        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+          reject(new Error('This page is not connected to Google Apps Script. Open the register through your GitHub Pages link.'));
+          return;
         }
 
-        function finishError(message) {
-          if (settled) return;
-          settled = true;
-          cleanup();
-          reject(new Error(message));
-        }
+        const runner = google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler((error) => {
+            reject(new Error(error && error.message ? error.message : 'Google Apps Script could not complete the request.'));
+          });
 
-        function onMessage(event) {
-          const message = event && event.data;
-          if (!message || message.channel !== 'company-rules-register' || message.requestId !== requestId) return;
-          settled = true;
-          cleanup();
-          resolve(message.result || { ok: false, error: 'Apps Script returned an empty result.' });
-        }
-
-        window.addEventListener('message', onMessage);
-        document.body.appendChild(frame);
-        document.body.appendChild(form);
-        try {
-          form.submit();
-        } catch (error) {
-          finishError('Could not submit the request to Google Apps Script. ' + (error && error.message ? error.message : ''));
+        if (action === 'list') {
+          runner.getRules(state.pin);
+        } else if (action === 'add') {
+          runner.saveRule(state.pin, values.title, values.instructions, values.meetingAt);
+        } else {
+          reject(new Error('Unsupported request.'));
         }
       });
     }
@@ -496,6 +433,7 @@
     setDefaultMeetingDate();
     const savedPin = sessionStorage.getItem('companyRulesPin');
     if (savedPin) connect(savedPin);
+    } // end runningInsideAppsScript
   </script>
 </body>
 </html>
