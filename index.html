@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14233b">
+  <meta name="description" content="Company Rules Register — record and search important company instructions from every meeting.">
+  <title>Company Rules Register</title>
+  <style>
+    :root {
+      --navy: #14233b;
+      --navy-2: #1d3456;
+      --blue: #2857a4;
+      --blue-light: #eaf1fc;
+      --ink: #1e293b;
+      --muted: #697586;
+      --line: #e2e8f0;
+      --surface: #ffffff;
+      --page: #f4f6fa;
+      --success: #147a52;
+      --danger: #b42318;
+      --shadow: 0 12px 34px rgba(17, 34, 59, .07);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--page);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .topbar {
+      background: linear-gradient(115deg, var(--navy), var(--navy-2));
+      color: #fff;
+      padding: 22px 22px 28px;
+    }
+    .topbar-inner, .page-wrap { width: min(1080px, calc(100% - 36px)); margin: 0 auto; }
+    .brand-row { display: flex; align-items: center; gap: 13px; }
+    .brand-mark {
+      display: grid; place-items: center; width: 44px; height: 44px;
+      border-radius: 13px; background: rgba(255,255,255,.13);
+      border: 1px solid rgba(255,255,255,.18); font-weight: 800; font-size: 19px;
+    }
+    .brand-title { margin: 0; font-size: 19px; font-weight: 760; letter-spacing: -.02em; }
+    .brand-subtitle { margin: 2px 0 0; color: #c4d1e5; font-size: 13px; }
+    .hero { padding: 30px 0 4px; }
+    .eyebrow { color: #9fb7dc; text-transform: uppercase; letter-spacing: .13em; font-size: 11px; font-weight: 800; }
+    .hero h1 { margin: 7px 0 7px; font-size: clamp(27px, 4vw, 38px); line-height: 1.12; letter-spacing: -.035em; }
+    .hero p { margin: 0; max-width: 640px; color: #d0daea; font-size: 14px; }
+    .page-wrap { padding: 25px 0 60px; }
+    .status-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 18px; }
+    .connection { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #aab4c2; }
+    .dot.online { background: #22a06b; box-shadow: 0 0 0 3px rgba(34,160,107,.12); }
+    .ghost-button {
+      border: 1px solid var(--line); background: #fff; color: #344054;
+      border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 700;
+    }
+    .ghost-button:hover { border-color: #b9c8dc; background: #f9fbff; }
+    .layout { display: grid; grid-template-columns: minmax(300px, .82fr) minmax(0, 1.18fr); gap: 20px; align-items: start; }
+    .panel {
+      background: var(--surface); border: 1px solid #e8edf4; border-radius: 17px;
+      box-shadow: var(--shadow); overflow: hidden;
+    }
+    .panel-head { padding: 20px 21px 15px; border-bottom: 1px solid #edf1f6; }
+    .panel-head h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+    .panel-head p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+    .panel-body { padding: 20px 21px 22px; }
+    .field { margin-bottom: 16px; }
+    .field label { display: block; margin: 0 0 7px; color: #344054; font-size: 12px; font-weight: 750; }
+    .field input, .field textarea, .search-input {
+      display: block; width: 100%; border: 1px solid #d8e0ea; background: #fff;
+      color: var(--ink); border-radius: 10px; outline: none; transition: border-color .15s, box-shadow .15s;
+    }
+    .field input { height: 44px; padding: 0 12px; }
+    .field textarea { min-height: 190px; resize: vertical; padding: 11px 12px; line-height: 1.55; }
+    .field input:focus, .field textarea:focus, .search-input:focus {
+      border-color: #7397cf; box-shadow: 0 0 0 3px rgba(40,87,164,.11);
+    }
+    .hint { margin: 6px 0 0; color: #8994a3; font-size: 11px; }
+    .primary-button {
+      width: 100%; min-height: 46px; border: 0; border-radius: 11px;
+      background: var(--blue); color: #fff; font-size: 13px; font-weight: 800;
+      box-shadow: 0 5px 12px rgba(40,87,164,.18); transition: transform .15s, background .15s;
+    }
+    .primary-button:hover { background: #204b91; transform: translateY(-1px); }
+    .primary-button:disabled { opacity: .6; cursor: wait; transform: none; }
+    .list-panel { min-height: 430px; }
+    .list-head { display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; }
+    .count-pill { flex: 0 0 auto; padding: 5px 9px; border-radius: 20px; background: var(--blue-light); color: #2857a4; font-size: 11px; font-weight: 800; }
+    .search-wrap { position: relative; margin-top: 16px; }
+    .search-wrap svg { position: absolute; width: 17px; height: 17px; left: 12px; top: 12px; color: #8a97a8; pointer-events: none; }
+    .search-input { height: 42px; padding: 0 13px 0 39px; font-size: 13px; }
+    .rules-list { padding: 6px 21px 20px; }
+    .rule-card { padding: 17px 0 18px; border-bottom: 1px solid #edf1f6; }
+    .rule-card:last-child { border-bottom: 0; }
+    .rule-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 7px; }
+    .rule-date { display: inline-flex; align-items: center; gap: 6px; color: #64748b; font-size: 11px; font-weight: 650; }
+    .rule-index { color: #9aa5b3; font-size: 10px; font-weight: 750; }
+    .rule-title { margin: 0 0 7px; font-size: 16px; line-height: 1.35; letter-spacing: -.015em; color: #1d2b40; overflow-wrap: anywhere; }
+    .rule-instructions { margin: 0; color: #536174; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .empty-state { padding: 58px 18px; text-align: center; color: #7b8796; }
+    .empty-icon { margin: 0 auto 12px; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: #f0f4fa; color: #6d83a3; font-size: 20px; }
+    .empty-state strong { display: block; color: #344054; font-size: 14px; margin-bottom: 4px; }
+    .empty-state span { font-size: 12px; }
+    .toast {
+      position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 20px);
+      padding: 11px 15px; border-radius: 11px; background: #17263e; color: #fff;
+      box-shadow: 0 10px 30px rgba(10,20,35,.2); font-size: 12px; opacity: 0; pointer-events: none;
+      transition: opacity .2s, transform .2s; z-index: 20; max-width: min(90vw, 520px); text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast.error { background: #8f241f; }
+    .login-overlay {
+      position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+      padding: 20px; background: rgba(10,19,34,.7); backdrop-filter: blur(5px);
+    }
+    .login-card { width: min(420px, 100%); background: #fff; border-radius: 18px; padding: 28px; box-shadow: 0 25px 80px rgba(0,0,0,.25); }
+    .login-card .brand-mark { background: var(--navy); color: #fff; margin-bottom: 18px; }
+    .login-card h2 { margin: 0 0 6px; font-size: 22px; letter-spacing: -.025em; }
+    .login-card p { margin: 0 0 20px; font-size: 13px; color: var(--muted); }
+    .login-card .field { margin-bottom: 14px; }
+    .login-card .primary-button { margin-top: 4px; }
+    .login-error { display: none; color: var(--danger); font-size: 12px; margin: 10px 0 0; }
+    .footer-note { margin: 19px 0 0; color: #8a95a4; text-align: center; font-size: 11px; }
+    .hidden-frame { display: none; width: 0; height: 0; border: 0; }
+    @media (max-width: 800px) {
+      .layout { grid-template-columns: 1fr; }
+      .list-panel { min-height: 300px; }
+      .field textarea { min-height: 155px; }
+    }
+    @media (max-width: 520px) {
+      .topbar { padding: 17px 0 24px; }
+      .topbar-inner, .page-wrap { width: min(100% - 26px, 1080px); }
+      .hero { padding-top: 25px; }
+      .hero h1 { font-size: 29px; }
+      .page-wrap { padding-top: 18px; }
+      .panel-head { padding: 17px 16px 13px; }
+      .panel-body { padding: 17px 16px 18px; }
+      .rules-list { padding: 4px 16px 16px; }
+      .status-row { align-items: flex-start; }
+      .rule-title { font-size: 15px; }
+      .rule-instructions { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">R</div>
+        <div>
+          <p class="brand-title">Company Rules Register</p>
+          <p class="brand-subtitle">A central record of company instructions</p>
+        </div>
+      </div>
+      <div class="hero">
+        <div class="eyebrow">Meeting decisions • Company standards</div>
+        <h1>Every rule, properly recorded.</h1>
+        <p>Save important instructions from each meeting and find them again by searching the rule title.</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-wrap">
+    <div class="status-row">
+      <div class="connection"><span id="connectionDot" class="dot"></span><span id="connectionText">Not connected</span></div>
+      <button class="ghost-button" id="lockButton" type="button" hidden>Lock app</button>
+    </div>
+
+    <div class="layout" id="appContent" hidden>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Add a new company rule</h2>
+          <p>Record the instruction and the meeting date it came from.</p>
+        </div>
+        <div class="panel-body">
+          <form id="ruleForm">
+            <div class="field">
+              <label for="ruleTitle">Title</label>
+              <input id="ruleTitle" name="title" type="text" maxlength="160" placeholder="e.g. Staff Attendance and Punctuality" required>
+            </div>
+            <div class="field">
+              <label for="meetingAt">Meeting date and time</label>
+              <input id="meetingAt" name="meetingAt" type="datetime-local" required>
+            </div>
+            <div class="field">
+              <label for="ruleInstructions">Instructions</label>
+              <textarea id="ruleInstructions" name="instructions" maxlength="30000" placeholder="Write the complete company rule or instruction here..." required></textarea>
+              <p class="hint">Keep the instruction clear and complete. Line breaks are preserved.</p>
+            </div>
+            <button class="primary-button" id="saveButton" type="submit">Save company rule</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="panel list-panel">
+        <div class="panel-head">
+          <div class="list-head">
+            <div>
+              <h2>Saved company rules</h2>
+              <p>Newest meeting date appears first.</p>
+            </div>
+            <span class="count-pill" id="ruleCount">0 rules</span>
+          </div>
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+            <input id="titleSearch" class="search-input" type="search" placeholder="Search by rule title..." autocomplete="off" aria-label="Search by rule title">
+          </div>
+        </div>
+        <div class="rules-list" id="rulesList" aria-live="polite">
+          <div class="empty-state"><div class="empty-icon">⌕</div><strong>Loading saved rules</strong><span>Your Google Sheet records will appear here.</span></div>
+        </div>
+      </section>
+    </div>
+    <p class="footer-note">Company Rules Register · Records are stored in your connected Google Sheet.</p>
+  </main>
+
+  <div class="login-overlay" id="loginOverlay">
+    <form class="login-card" id="loginForm">
+      <div class="brand-mark" aria-hidden="true">R</div>
+      <h2>Access the rules register</h2>
+      <p>Enter the company access PIN to open the saved rules and add new instructions.</p>
+      <div class="field">
+        <label for="accessPin">Access PIN</label>
+        <input id="accessPin" type="password" autocomplete="current-password" placeholder="Enter your access PIN" required>
+      </div>
+      <button class="primary-button" id="loginButton" type="submit">Connect to rules register</button>
+      <div class="login-error" id="loginError" role="alert"></div>
+    </form>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <iframe class="hidden-frame" id="gasApiFrame" name="gasApiFrame" title="Google Apps Script response"></iframe>
+
+  <script>
+    // IMPORTANT: Replace this with your deployed Apps Script Web App URL ending in /exec.
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwUx0jK_QxxNIOSflHXEcIQCSlYjTR-8qgjn33v44fbWUJT8CphongbK8ZBw9GOp_KF/exec';
+
+    const state = {
+      pin: '',
+      rules: [],
+      requestCounter: 0,
+      pending: new Map(),
+      searchTimer: null,
+      toastTimer: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function makeRequestId() {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+      state.requestCounter += 1;
+      return Date.now().toString(36) + '-' + state.requestCounter.toString(36) + '-' + Math.random().toString(36).slice(2);
+    }
+
+    function apiRequest(action, values = {}) {
+      return new Promise((resolve, reject) => {
+        if (!API_URL || API_URL.indexOf('PASTE_YOUR_') === 0) {
+          reject(new Error('Add your Apps Script Web App URL to index.html before publishing it on GitHub.'));
+          return;
+        }
+        const requestId = makeRequestId();
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = API_URL;
+        form.target = 'gasApiFrame';
+        form.enctype = 'application/x-www-form-urlencoded';
+        form.style.display = 'none';
+
+        const fields = Object.assign({}, values, {
+          action,
+          pin: state.pin,
+          requestId
+        });
+        Object.entries(fields).forEach(([name, value]) => {
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = name;
+          input.value = value == null ? '' : String(value);
+          form.appendChild(input);
+        });
+
+        const timeout = window.setTimeout(() => {
+          state.pending.delete(requestId);
+          reject(new Error('The server did not respond. Check your connection and Apps Script deployment URL.'));
+        }, 30000);
+        state.pending.set(requestId, { resolve, reject, timeout });
+        document.body.appendChild(form);
+        form.submit();
+        window.setTimeout(() => form.remove(), 1500);
+      });
+    }
+
+    window.addEventListener('message', (event) => {
+      // The Apps Script HTML response may be nested inside Google's sandbox frame.
+      // Its request ID is unguessable and is matched to this exact pending request.
+      const message = event.data;
+      if (!message || message.type !== 'COMPANY_RULES_RESPONSE' || !message.requestId) return;
+      const pending = state.pending.get(message.requestId);
+      if (!pending) return;
+      window.clearTimeout(pending.timeout);
+      state.pending.delete(message.requestId);
+      pending.resolve(message.result);
+    });
+
+    function setConnected(connected) {
+      $('connectionDot').classList.toggle('online', connected);
+      $('connectionText').textContent = connected ? 'Connected to Google Sheets' : 'Not connected';
+      $('lockButton').hidden = !connected;
+    }
+
+    function showToast(message, isError = false) {
+      const toast = $('toast');
+      toast.textContent = message;
+      toast.classList.toggle('error', isError);
+      toast.classList.add('show');
+      window.clearTimeout(state.toastTimer);
+      state.toastTimer = window.setTimeout(() => toast.classList.remove('show'), 3400);
+    }
+
+    function setDefaultMeetingDate() {
+      const now = new Date();
+      const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+      $('meetingAt').value = local.toISOString().slice(0, 16);
+    }
+
+    function formatMeetingDate(value) {
+      if (!value) return 'Date not provided';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return value;
+      return new Intl.DateTimeFormat('en-PH', {
+        year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+      }).format(date);
+    }
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, (character) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[character]);
+    }
+
+    function sortRules(rules) {
+      return [...rules].sort((a, b) => String(b.meetingAt).localeCompare(String(a.meetingAt)));
+    }
+
+    function renderRules() {
+      const query = $('titleSearch').value.trim().toLocaleLowerCase();
+      const filtered = sortRules(state.rules).filter((rule) => {
+        return !query || String(rule.title || '').toLocaleLowerCase().includes(query);
+      });
+      $('ruleCount').textContent = `${filtered.length} ${filtered.length === 1 ? 'rule' : 'rules'}`;
+      const list = $('rulesList');
+
+      if (!filtered.length) {
+        const title = query ? 'No matching titles found' : 'No company rules yet';
+        const detail = query ? 'Try another title or clear your search.' : 'Add the first instruction from your next company meeting.';
+        list.innerHTML = `<div class="empty-state"><div class="empty-icon">⌕</div><strong>${title}</strong><span>${detail}</span></div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map((rule, index) => `
+        <article class="rule-card">
+          <div class="rule-meta">
+            <span class="rule-date"><span aria-hidden="true">◷</span>${escapeHtml(formatMeetingDate(rule.meetingAt))}</span>
+            <span class="rule-index">RULE ${String(filtered.length - index).padStart(2, '0')}</span>
+          </div>
+          <h3 class="rule-title">${escapeHtml(rule.title)}</h3>
+          <p class="rule-instructions">${escapeHtml(rule.instructions)}</p>
+        </article>
+      `).join('');
+    }
+
+    async function connect(pin) {
+      state.pin = pin;
+      $('loginButton').disabled = true;
+      $('loginButton').textContent = 'Connecting...';
+      $('loginError').style.display = 'none';
+      try {
+        const result = await apiRequest('list');
+        if (!result || !result.ok) throw new Error(result && result.error ? result.error : 'Could not connect to the database.');
+        state.rules = Array.isArray(result.rules) ? result.rules : [];
+        sessionStorage.setItem('companyRulesPin', pin);
+        $('loginOverlay').hidden = true;
+        $('appContent').hidden = false;
+        setConnected(true);
+        renderRules();
+      } catch (error) {
+        state.pin = '';
+        $('loginError').textContent = error.message || 'Connection failed.';
+        $('loginError').style.display = 'block';
+      } finally {
+        $('loginButton').disabled = false;
+        $('loginButton').textContent = 'Connect to rules register';
+      }
+    }
+
+    $('loginForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const pin = $('accessPin').value.trim();
+      if (!pin) return;
+      connect(pin);
+    });
+
+    $('ruleForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const title = $('ruleTitle').value.trim();
+      const instructions = $('ruleInstructions').value.trim();
+      const meetingAt = $('meetingAt').value;
+      if (!title || !instructions || !meetingAt) {
+        showToast('Complete the title, meeting date/time, and instructions.', true);
+        return;
+      }
+
+      const button = $('saveButton');
+      button.disabled = true;
+      button.textContent = 'Saving rule...';
+      try {
+        const result = await apiRequest('add', { title, instructions, meetingAt });
+        if (!result || !result.ok) throw new Error(result && result.error ? result.error : 'The rule could not be saved.');
+        state.rules = sortRules([result.rule, ...state.rules.filter((item) => item.id !== result.rule.id)]);
+        $('ruleForm').reset();
+        setDefaultMeetingDate();
+        $('titleSearch').value = '';
+        renderRules();
+        showToast('Company rule saved to Google Sheets.');
+      } catch (error) {
+        showToast(error.message || 'Could not save the rule.', true);
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Save company rule';
+      }
+    });
+
+    $('titleSearch').addEventListener('input', () => {
+      window.clearTimeout(state.searchTimer);
+      state.searchTimer = window.setTimeout(renderRules, 120);
+    });
+
+    $('lockButton').addEventListener('click', () => {
+      sessionStorage.removeItem('companyRulesPin');
+      state.pin = '';
+      state.rules = [];
+      $('appContent').hidden = true;
+      $('loginOverlay').hidden = false;
+      $('accessPin').value = '';
+      $('loginError').style.display = 'none';
+      setConnected(false);
+    });
+
+    setDefaultMeetingDate();
+    const savedPin = sessionStorage.getItem('companyRulesPin');
+    if (savedPin) connect(savedPin);
+  </script>
+</body>
+</html>
