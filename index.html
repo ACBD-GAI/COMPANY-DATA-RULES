@@ -235,17 +235,15 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <iframe class="hidden-frame" id="gasApiFrame" name="gasApiFrame" title="Google Apps Script response"></iframe>
 
   <script>
-    // IMPORTANT: Replace this with your deployed Apps Script Web App URL ending in /exec.
+    // Replace this with the deployed Google Apps Script Web App URL ending in /exec.
     const API_URL = 'https://script.google.com/macros/s/AKfycbwUx0jK_QxxNIOSflHXEcIQCSlYjTR-8qgjn33v44fbWUJT8CphongbK8ZBw9GOp_KF/exec';
 
     const state = {
       pin: '',
       rules: [],
       requestCounter: 0,
-      pending: new Map(),
       searchTimer: null,
       toastTimer: null
     };
@@ -253,60 +251,133 @@
     const $ = (id) => document.getElementById(id);
 
     function makeRequestId() {
-      if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        return window.crypto.randomUUID();
+      }
       state.requestCounter += 1;
-      return Date.now().toString(36) + '-' + state.requestCounter.toString(36) + '-' + Math.random().toString(36).slice(2);
+      return Date.now().toString(36) + '-' + state.requestCounter.toString(36) + '-' +
+        Math.random().toString(36).slice(2) + '-' + Math.random().toString(36).slice(2);
     }
 
-    function apiRequest(action, values = {}) {
+    function validateApiUrl() {
+      if (!API_URL || API_URL.indexOf('PASTE_YOUR_') === 0) {
+        throw new Error('The Apps Script URL has not been added to index.html. Add your deployed URL ending in /exec, then update GitHub.');
+      }
+      let parsed;
+      try { parsed = new URL(API_URL); } catch (_) {
+        throw new Error('The Apps Script URL is invalid. Paste the full web app URL ending in /exec.');
+      }
+      if (parsed.protocol !== 'https:' || !/script\.google\.com$/.test(parsed.hostname) || !/\/exec$/.test(parsed.pathname)) {
+        throw new Error('Use the complete HTTPS Google Apps Script Web App URL ending in /exec, not a /dev test URL.');
+      }
+    }
+
+    // Apps Script POST response is stored briefly on the server. We retrieve it
+    // through a one-time JSONP callback, avoiding iframe embedding and CORS issues.
+    function pollForResult(requestId) {
       return new Promise((resolve, reject) => {
-        if (!API_URL || API_URL.indexOf('PASTE_YOUR_') === 0) {
-          reject(new Error('Add your Apps Script Web App URL to index.html before publishing it on GitHub.'));
-          return;
+        const startedAt = Date.now();
+        const callbackName = '__companyRules_' + makeRequestId().replace(/[^a-zA-Z0-9_]/g, '_');
+        let timer = null;
+        let activeScript = null;
+        let settled = false;
+
+        function cleanup() {
+          if (timer) window.clearTimeout(timer);
+          if (activeScript) activeScript.remove();
+          activeScript = null;
+          try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
         }
-        const requestId = makeRequestId();
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = API_URL;
-        form.target = 'gasApiFrame';
-        form.enctype = 'application/x-www-form-urlencoded';
-        form.style.display = 'none';
 
-        const fields = Object.assign({}, values, {
-          action,
-          pin: state.pin,
-          requestId
-        });
-        Object.entries(fields).forEach(([name, value]) => {
-          const input = document.createElement('input');
-          input.type = 'hidden';
-          input.name = name;
-          input.value = value == null ? '' : String(value);
-          form.appendChild(input);
-        });
+        function finishError(message) {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          reject(new Error(message));
+        }
 
-        const timeout = window.setTimeout(() => {
-          state.pending.delete(requestId);
-          reject(new Error('The server did not respond. Check your connection and Apps Script deployment URL.'));
-        }, 30000);
-        state.pending.set(requestId, { resolve, reject, timeout });
-        document.body.appendChild(form);
-        form.submit();
-        window.setTimeout(() => form.remove(), 1500);
+        function scheduleNext(delay) {
+          if (settled) return;
+          timer = window.setTimeout(loadResult, delay);
+        }
+
+        function loadResult() {
+          if (settled) return;
+          if (Date.now() - startedAt > 25000) {
+            finishError('Google Apps Script did not return a result. Check that the Web App is deployed for the intended users, then update the deployment to a new version.');
+            return;
+          }
+
+          const script = document.createElement('script');
+          activeScript = script;
+          let callbackReceived = false;
+
+          window[callbackName] = (payload) => {
+            callbackReceived = true;
+            script.remove();
+            if (activeScript === script) activeScript = null;
+
+            if (payload && payload.pending) {
+              scheduleNext(450);
+              return;
+            }
+
+            settled = true;
+            cleanup();
+            resolve(payload || { ok: false, error: 'The server returned an empty response.' });
+          };
+
+          script.onerror = () => {
+            script.remove();
+            if (activeScript === script) activeScript = null;
+            scheduleNext(900);
+          };
+          script.onload = () => {
+            if (!callbackReceived) {
+              script.remove();
+              if (activeScript === script) activeScript = null;
+              scheduleNext(650);
+            }
+          };
+
+          const separator = API_URL.indexOf('?') >= 0 ? '&' : '?';
+          script.src = API_URL + separator + 'poll=1&requestId=' + encodeURIComponent(requestId) +
+            '&callback=' + encodeURIComponent(callbackName) + '&_=' + Date.now();
+          document.head.appendChild(script);
+        }
+
+        loadResult();
       });
     }
 
-    window.addEventListener('message', (event) => {
-      // The Apps Script HTML response may be nested inside Google's sandbox frame.
-      // Its request ID is unguessable and is matched to this exact pending request.
-      const message = event.data;
-      if (!message || message.type !== 'COMPANY_RULES_RESPONSE' || !message.requestId) return;
-      const pending = state.pending.get(message.requestId);
-      if (!pending) return;
-      window.clearTimeout(pending.timeout);
-      state.pending.delete(message.requestId);
-      pending.resolve(message.result);
-    });
+    async function apiRequest(action, values = {}) {
+      validateApiUrl();
+      const requestId = makeRequestId();
+      const fields = Object.assign({}, values, {
+        action,
+        pin: state.pin,
+        requestId
+      });
+      const body = new URLSearchParams();
+      Object.entries(fields).forEach(([name, value]) => body.append(name, value == null ? '' : String(value)));
+
+      // A form-urlencoded no-cors POST is a browser-safe cross-origin submission.
+      // The response body is intentionally not read; the one-time poll retrieves it.
+      try {
+        await fetch(API_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: body.toString()
+        });
+      } catch (error) {
+        throw new Error('Could not reach Google Apps Script. Check your internet connection and the Web App URL. ' +
+          (error && error.message ? error.message : ''));
+      }
+
+      return await pollForResult(requestId);
+    }
 
     function setConnected(connected) {
       $('connectionDot').classList.toggle('online', connected);
@@ -320,7 +391,7 @@
       toast.classList.toggle('error', isError);
       toast.classList.add('show');
       window.clearTimeout(state.toastTimer);
-      state.toastTimer = window.setTimeout(() => toast.classList.remove('show'), 3400);
+      state.toastTimer = window.setTimeout(() => toast.classList.remove('show'), 4000);
     }
 
     function setDefaultMeetingDate() {
@@ -378,7 +449,7 @@
     async function connect(pin) {
       state.pin = pin;
       $('loginButton').disabled = true;
-      $('loginButton').textContent = 'Connecting...';
+      $('loginButton').textContent = 'Checking PIN...';
       $('loginError').style.display = 'none';
       try {
         const result = await apiRequest('list');
@@ -391,7 +462,7 @@
         renderRules();
       } catch (error) {
         state.pin = '';
-        $('loginError').textContent = error.message || 'Connection failed.';
+        $('loginError').textContent = error.message || 'Connection failed. Please try again.';
         $('loginError').style.display = 'block';
       } finally {
         $('loginButton').disabled = false;
@@ -402,7 +473,11 @@
     $('loginForm').addEventListener('submit', (event) => {
       event.preventDefault();
       const pin = $('accessPin').value.trim();
-      if (!pin) return;
+      if (!pin) {
+        $('loginError').textContent = 'Enter your company access PIN.';
+        $('loginError').style.display = 'block';
+        return;
+      }
       connect(pin);
     });
 
